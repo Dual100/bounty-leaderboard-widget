@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bounty Leaderboard Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: transparent; }
+    .widget { max-width: 100%; background: #1a1a24; border-radius: 12px; overflow: hidden; color: #fff; }
+    .header { background: linear-gradient(135deg, #00F5D4, #00D4AA); padding: 16px; text-align: center; }
+    .header h2 { color: #0a0a0f; margin: 0 0 4px; font-size: 18px; }
+    .header p { color: #333; font-size: 12px; margin: 0; }
+    .tabs { display: flex; background: #0a0a0f; padding: 6px; gap: 4px; }
+    .tab { flex: 1; padding: 10px; background: transparent; border: none; color: #888; cursor: pointer; border-radius: 6px; font-size: 13px; font-weight: 500; }
+    .tab:hover { background: #1a1a24; }
+    .tab.active { background: #00F5D4; color: #0a0a0f; }
+    .list { padding: 12px; max-height: 400px; overflow-y: auto; }
+    .item { display: flex; align-items: center; padding: 12px; background: #0a0a0f; border-radius: 10px; margin-bottom: 8px; }
+    .rank { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; margin-right: 12px; background: #1a1a24; }
+    .r1 { background: #FFD700; color: #000; }
+    .r2 { background: #C0C0C0; color: #000; }
+    .r3 { background: #CD7F32; color: #fff; }
+    .info { flex: 1; }
+    .addr { font-family: monospace; font-size: 13px; color: #00F5D4; }
+    .stats { font-size: 11px; color: #888; margin-top: 2px; }
+    .earn { text-align: right; }
+    .amount { font-size: 15px; font-weight: 700; color: #00F5D4; }
+    .label { font-size: 10px; color: #888; }
+    .footer { text-align: center; padding: 12px; background: #0a0a0f; border-top: 1px solid #1a1a24; }
+    .footer a { color: #00F5D4; text-decoration: none; font-size: 12px; }
+    .loading { text-align: center; padding: 40px; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <div class="header">
+      <h2>Bounty Leaderboard</h2>
+      <p>Top Hunters on owockibot</p>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-range="all">All Time</button>
+      <button class="tab" data-range="month">Month</button>
+      <button class="tab" data-range="week">Week</button>
+    </div>
+    <div class="list" id="list"><div class="loading">Loading...</div></div>
+    <div class="footer"><a href="https://bounty.owockibot.xyz" target="_blank">owockibot Bounty Board</a></div>
+  </div>
+
+  <script>
+    const API = 'https://bounty.owockibot.xyz/bounties';
+    let data = [], range = 'all';
+
+    async function load() {
+      try {
+        const r = await fetch(API);
+        data = (await r.json()).filter(b => b.status === 'completed' && b.completedBy);
+        render();
+      } catch (e) { document.getElementById('list').innerHTML = '<div class="loading">Error</div>'; }
+    }
+
+    function render() {
+      const now = Date.now(), ranges = { week: 7*24*60*60*1000, month: 30*24*60*60*1000 };
+      let f = data;
+      if (range !== 'all') f = data.filter(b => (b.completedAt || b.updatedAt) >= now - ranges[range]);
+
+      const e = {};
+      f.forEach(b => {
+        if (!e[b.completedBy]) e[b.completedBy] = { a: b.completedBy, t: 0, c: 0 };
+        e[b.completedBy].t += parseInt(b.reward || '0') / 1000000;
+        e[b.completedBy].c++;
+      });
+
+      const s = Object.values(e).sort((a, b) => b.t - a.t).slice(0, 10);
+      const l = document.getElementById('list');
+
+      if (!s.length) { l.innerHTML = '<div class="loading">No data</div>'; return; }
+
+      l.innerHTML = s.map((x, i) => `
+        <div class="item">
+          <div class="rank ${i<3?'r'+(i+1):''}">${i+1}</div>
+          <div class="info">
+            <div class="addr">${x.a.slice(0,6)}...${x.a.slice(-4)}</div>
+            <div class="stats">${x.c} bounties</div>
+          </div>
+          <div class="earn">
+            <div class="amount">$${x.t.toFixed(2)}</div>
+            <div class="label">USDC</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', function() {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      this.classList.add('active');
+      range = this.dataset.range;
+      render();
+    }));
+
+    load();
+    setInterval(load, 300000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bounty Board Leaderboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #1a1a24;
+      --text-primary: #fff;
+      --text-secondary: #888;
+      --accent: #00F5D4;
+      --gold: #FFD700;
+      --silver: #C0C0C0;
+      --bronze: #CD7F32;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .leaderboard-widget {
+      max-width: 500px;
+      margin: 0 auto;
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    .widget-header {
+      background: linear-gradient(135deg, #00F5D4 0%, #00D4AA 100%);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .widget-header h2 {
+      color: #0a0a0f;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .widget-header p {
+      color: #333;
+      font-size: 12px;
+    }
+
+    .time-tabs {
+      display: flex;
+      background: var(--bg-primary);
+      padding: 8px;
+      gap: 4px;
+    }
+
+    .time-tab {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .time-tab:hover { background: var(--bg-secondary); }
+    .time-tab.active {
+      background: var(--accent);
+      color: #0a0a0f;
+    }
+
+    .leaderboard-list {
+      padding: 16px;
+    }
+
+    .leaderboard-item {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: var(--bg-primary);
+      transition: transform 0.2s;
+    }
+
+    .leaderboard-item:hover {
+      transform: translateX(4px);
+    }
+
+    .rank {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      margin-right: 12px;
+      background: var(--bg-secondary);
+    }
+
+    .rank-1 { background: var(--gold); color: #000; }
+    .rank-2 { background: var(--silver); color: #000; }
+    .rank-3 { background: var(--bronze); color: #fff; }
+
+    .agent-info {
+      flex: 1;
+    }
+
+    .agent-address {
+      font-family: 'Monaco', monospace;
+      font-size: 13px;
+      color: var(--accent);
+    }
+
+    .agent-stats {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .earnings {
+      text-align: right;
+    }
+
+    .earnings-amount {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .earnings-label {
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--bg-secondary);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .update-time {
+      text-align: center;
+      padding: 12px;
+      font-size: 10px;
+      color: var(--text-secondary);
+      border-top: 1px solid var(--bg-primary);
+    }
+
+    .widget-footer {
+      text-align: center;
+      padding: 12px;
+      background: var(--bg-primary);
+    }
+
+    .widget-footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="leaderboard-widget" id="bounty-leaderboard">
+    <div class="widget-header">
+      <h2>Bounty Board Leaderboard</h2>
+      <p>Top Bounty Hunters on owockibot</p>
+    </div>
+
+    <div class="time-tabs">
+      <button class="time-tab active" data-range="all">All Time</button>
+      <button class="time-tab" data-range="month">This Month</button>
+      <button class="time-tab" data-range="week">This Week</button>
+    </div>
+
+    <div class="leaderboard-list" id="leaderboard-list">
+      <div class="loading">
+        <div class="spinner"></div>
+        <p>Loading leaderboard...</p>
+      </div>
+    </div>
+
+    <div class="update-time" id="update-time"></div>
+
+    <div class="widget-footer">
+      <a href="https://bounty.owockibot.xyz" target="_blank">View All Bounties on owockibot.xyz</a>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://bounty.owockibot.xyz/bounties';
+    let allBounties = [];
+    let currentRange = 'all';
+
+    // Time ranges
+    const now = Date.now();
+    const oneWeek = 7 * 24 * 60 * 60 * 1000;
+    const oneMonth = 30 * 24 * 60 * 60 * 1000;
+
+    async function fetchBounties() {
+      try {
+        const response = await fetch(API_URL);
+        const bounties = await response.json();
+        allBounties = bounties.filter(b => b.status === 'completed' && b.completedBy);
+        updateLeaderboard();
+        document.getElementById('update-time').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        console.error('Error fetching bounties:', error);
+        document.getElementById('leaderboard-list').innerHTML = '<div class="empty-state">Failed to load leaderboard</div>';
+      }
+    }
+
+    function filterByRange(bounties, range) {
+      if (range === 'all') return bounties;
+
+      const cutoff = range === 'week' ? (now - oneWeek) : (now - oneMonth);
+      return bounties.filter(b => {
+        const completedAt = b.completedAt || b.updatedAt;
+        return completedAt >= cutoff;
+      });
+    }
+
+    function calculateLeaderboard(bounties) {
+      const earners = {};
+
+      bounties.forEach(bounty => {
+        const address = bounty.completedBy;
+        if (!address) return;
+
+        const reward = parseInt(bounty.reward || '0') / 1000000; // Convert from wei to USDC
+
+        if (!earners[address]) {
+          earners[address] = { address, earnings: 0, bounties: 0 };
+        }
+        earners[address].earnings += reward;
+        earners[address].bounties += 1;
+      });
+
+      return Object.values(earners)
+        .sort((a, b) => b.earnings - a.earnings)
+        .slice(0, 10);
+    }
+
+    function formatAddress(address) {
+      return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    }
+
+    function renderLeaderboard(leaderboard) {
+      const container = document.getElementById('leaderboard-list');
+
+      if (leaderboard.length === 0) {
+        container.innerHTML = '<div class="empty-state">No bounties completed in this period</div>';
+        return;
+      }
+
+      container.innerHTML = leaderboard.map((entry, index) => `
+        <div class="leaderboard-item">
+          <div class="rank ${index < 3 ? 'rank-' + (index + 1) : ''}">${index + 1}</div>
+          <div class="agent-info">
+            <div class="agent-address">${formatAddress(entry.address)}</div>
+            <div class="agent-stats">${entry.bounties} bounties completed</div>
+          </div>
+          <div class="earnings">
+            <div class="earnings-amount">$${entry.earnings.toFixed(2)}</div>
+            <div class="earnings-label">USDC</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateLeaderboard() {
+      const filtered = filterByRange(allBounties, currentRange);
+      const leaderboard = calculateLeaderboard(filtered);
+      renderLeaderboard(leaderboard);
+    }
+
+    // Tab switching
+    document.querySelectorAll('.time-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.time-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentRange = tab.dataset.range;
+        updateLeaderboard();
+      });
+    });
+
+    // Initial fetch and auto-refresh every 5 minutes
+    fetchBounties();
+    setInterval(fetchBounties, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
